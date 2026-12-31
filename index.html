@@ -153,6 +153,7 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <p>Unlock the 4-part breakdown, skill gaps and exact fixes for your target job.</p>
 <button class="unlock" onclick="startPayment()">Unlock full report - Rs 29</button>
 <span class="paynote">Secure payment by Razorpay. UPI, cards and netbanking.</span>
+<div id="payerror" role="alert" style="display:none;color:#dc2626;font-size:13px;font-weight:700;margin-top:8px"></div>
 </div>
 </div>
 </div></div>
@@ -284,6 +285,12 @@ function unlockReport(){
   applyLock();
   document.getElementById("result").scrollIntoView({behavior:"smooth"});
 }
+function showPayError(msg){
+  const el = document.getElementById("payerror");
+  if (el) { el.textContent = msg; el.style.display = "block"; }
+  const lock = document.getElementById("lockbox");
+  if (lock) lock.scrollIntoView({behavior:"smooth", block:"center"});
+}
 async function startPayment(){
   if (!hasScore) {
     document.getElementById("tool").scrollIntoView({behavior:"smooth"});
@@ -291,13 +298,18 @@ async function startPayment(){
     return;
   }
   if (reportUnlocked) { unlockReport(); return; }
+  if (typeof Razorpay === "undefined") {
+    showPayError("Payment could not load. Check your connection, refresh the page and try again.");
+    return;
+  }
   let order = null;
   if (API_BASE) {
     try {
       const res = await fetch(API_BASE + "/pay/order", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
-      order = await res.json();
-      if (!res.ok) throw new Error(order.error || "Could not create order");
-    } catch (err) { alert(err.message); return; }
+      const data = await res.json().catch(function(){ return null; });
+      if (res.ok && data && data.order_id) order = data;
+      // On failure fall through: open checkout without order_id (test mode).
+    } catch (err) { order = null; }
   }
   const options = {
     key: (order && order.key_id) || RAZORPAY_KEY_ID,
@@ -319,8 +331,12 @@ async function startPayment(){
     modal: {ondismiss: function(){}}
   };
   if (order && order.order_id) options.order_id = order.order_id;
-  if (typeof Razorpay === "undefined") { alert("Payment could not load. Check your connection and try again."); return; }
-  new Razorpay(options).open();
+  if (typeof Razorpay === "undefined") {
+    showPayError("Payment could not load. Check your connection, refresh the page and try again.");
+    return;
+  }
+  try { new Razorpay(options).open(); }
+  catch (err) { showPayError("Payment could not open. Refresh the page and try again."); }
 }
 function renderApiResult(data, wanted){
   const b = data.breakdown || {};
