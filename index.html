@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Resume Screener - Demo</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  p.sub { color: #94a3b8; margin-top: 0; }
+  textarea { width: 100%; height: 200px; border-radius: 10px; border: 1px solid #334155;
+             background: #1e293b; color: #e2e8f0; padding: 12px; font-size: 14px; box-sizing: border-box; }
+  input { width: 100%; border-radius: 10px; border: 1px solid #334155; background: #1e293b;
+          color: #e2e8f0; padding: 10px 12px; font-size: 14px; box-sizing: border-box; margin-top: 10px; }
+  button { margin-top: 14px; background: #f97316; color: #fff; border: 0; border-radius: 10px;
+           padding: 12px 22px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .card { margin-top: 22px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; display: none; }
+  .score { font-size: 52px; font-weight: 800; color: #f97316; line-height: 1; }
+  .bar { height: 10px; background: #334155; border-radius: 6px; margin: 14px 0; overflow: hidden; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, #f97316, #facc15); width: 0; transition: width .5s; }
+  .tag { display: inline-block; background: #0f172a; border: 1px solid #475569; border-radius: 999px;
+         padding: 3px 10px; margin: 3px 4px 0 0; font-size: 13px; }
+  .note { color: #94a3b8; font-size: 13px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Resume Screener</h1>
+  <p class="sub">Paste a resume, get a score in seconds. Serverless on AWS: API Gateway, Lambda, Textract, Bedrock, DynamoDB.</p>
+  <textarea id="resume" placeholder="Paste resume text here..."></textarea>
+  <input id="keywords" placeholder="Job keywords, comma separated (optional): python, aws, lambda">
+  <button onclick="screen()">Screen resume</button>
+  <div class="card" id="result">
+    <div class="score" id="score">0</div>
+    <div id="verdict"></div>
+    <div class="bar"><div id="barfill"></div></div>
+    <div id="breakdown"></div>
+    <div id="skills" style="margin-top:10px"></div>
+  </div>
+  <p class="note">Demo page: scoring runs in your browser with the same heuristic logic as the Lambda fallback. The deployed API adds Textract document reading and a Bedrock written summary.</p>
+</main>
+<script>
+const SKILLS = {python:8, aws:10, lambda:8, dynamodb:6, s3:5, "api gateway":6, bedrock:8,
+  docker:5, kubernetes:6, sql:5, javascript:5, react:5, java:5, go:5, terraform:6,
+  "ci/cd":5, git:3, linux:4, rest:4, "machine learning":7, data:3, testing:4, agile:3};
+function screen() {
+  const text = document.getElementById("resume").value;
+  const lower = text.toLowerCase();
+  const found = Object.keys(SKILLS).filter(s => new RegExp("\\b" + s.replace("/", "\\/") + "\\b").test(lower));
+  const skillPts = Math.min(found.reduce((a, s) => a + SKILLS[s], 0), 45);
+  const yearsMatch = lower.match(/(\d+(?:\.\d+)?)\+?\s*years?/);
+  const years = yearsMatch ? Math.min(parseFloat(yearsMatch[1]), 40) : 0;
+  const expPts = Math.min(Math.floor(years * 4), 25);
+  let structPts = Math.min(["experience","education","skills","projects","summary"]
+    .filter(w => lower.includes(w)).length * 3, 15);
+  if (text.includes("@")) structPts = Math.min(structPts + 3, 15);
+  if (text.split(/\s+/).length >= 150) structPts = Math.min(structPts + 2, 15);
+  const wanted = document.getElementById("keywords").value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  const jobPts = wanted.length
+    ? Math.floor(15 * wanted.filter(k => found.includes(k)).length / wanted.length)
+    : Math.min(found.length, 15);
+  const score = Math.max(0, Math.min(skillPts + expPts + structPts + jobPts, 100));
+  document.getElementById("result").style.display = "block";
+  document.getElementById("score").textContent = score + " / 100";
+  document.getElementById("verdict").textContent =
+    score >= 75 ? "Strong match" : score >= 55 ? "Good match" : score >= 35 ? "Possible match" : "Weak match";
+  document.getElementById("barfill").style.width = score + "%";
+  document.getElementById("breakdown").textContent =
+    "Skills " + skillPts + " | Experience " + expPts + " | Structure " + structPts + " | Job match " + jobPts;
+  document.getElementById("skills").innerHTML = found.map(s => '<span class="tag">' + s + "</span>").join("");
+}
+</script>
+</body>
+</html>
