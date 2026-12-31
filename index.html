@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ResumeScore - Know your resume score before the recruiter does</title>
-<meta name="description" content="Paste your resume, get an instant score, skill breakdown and clear tips. Built serverless on AWS. Full report for Rs 29.">
+<meta name="description" content="Paste your resume, get an instant score, skill breakdown and clear tips. Built serverless on AWS. Full report free for everyone.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}html{scroll-behavior:smooth}
@@ -125,7 +125,7 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <h1>Know your resume score <em>before the recruiter does.</em></h1>
 <p class="sub">Paste your resume, add the job keywords, and get an instant score with a clear breakdown and the exact fixes that get you shortlisted.</p>
 <div class="ctas"><a class="btn acc" href="#tool">Check my resume free</a><a class="btn ghost" href="#how">See how it works</a></div>
-<p class="micro">No signup. Score in 10 seconds. Full report Rs 29.</p>
+<p class="micro">No signup. Score in 10 seconds. Full report free.</p>
 
 <div class="mock" aria-hidden="true">
 <div class="mockbar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span>resumescore.app/report</span></div>
@@ -138,7 +138,7 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <div class="minibar"><div><span>Structure</span><span>14/15</span></div><div class="track2"><i style="width:93%"></i></div></div>
 </div></div></div>
 
-<div class="proof"><span><b>10 sec</b> to score</span><span><b>Rs 29</b> full report</span><span><b>4-part</b> breakdown</span><span><b>AWS</b> serverless</span><span><b>No</b> signup</span></div>
+<div class="proof"><span><b>10 sec</b> to score</span><span><b>Free</b> full report</span><span><b>4-part</b> breakdown</span><span><b>AWS</b> serverless</span><span><b>No</b> signup</span></div>
 </section>
 
 <section id="tool">
@@ -166,8 +166,8 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <div class="lockbox" id="lockbox" style="display:none">
 <b>Your full report is ready</b>
 <p>Unlock missing keywords, weak bullets, exact rewrites, ATS checklist and a 7-day action plan.</p>
-<button class="unlock" onclick="startPayment()">Unlock full report - Rs 29</button>
-<span class="paynote">Secure payment by Razorpay. UPI, cards and netbanking.</span>
+<button class="unlock" onclick="startPayment()">See full report - Free</button>
+<span class="paynote">Free for everyone. No payment, no signup.</span>
 <div id="payerror" role="alert" style="display:none;color:#dc2626;font-size:13px;font-weight:700;margin-top:8px"></div>
 </div>
 </div>
@@ -188,15 +188,15 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 </div></section>
 
 <section id="pricing"><p class="kicker">Pricing</p><h2>Cheaper than a chai.<br>Smarter than guessing.</h2>
-<div class="pricebox"><div class="amt">Rs 29<small> / report</small></div>
+<div class="pricebox"><div class="amt">Free<small> / report</small></div>
 <ul><li>Missing keywords for your target job</li><li>Weak bullets found, with example rewrites</li><li>ATS checklist and 7-day action plan</li><li>Downloadable report, re-check after you update</li></ul>
-<button class="btn acc" onclick="startPayment()" style="cursor:pointer;font:inherit">Pay Rs 29 and unlock my report</button>
-<p style="color:#a1a1aa;font-size:13px;margin:16px 0 0">Free score first. Pay only for the full report.</p></div>
+<button class="btn acc" onclick="startPayment()" style="cursor:pointer;font:inherit">See my full report free</button>
+<p style="color:#a1a1aa;font-size:13px;margin:16px 0 0">Everything is free for everyone.</p></div>
 </section>
 
 <section id="faq"><p class="kicker">FAQ</p><h2>Questions, answered.</h2>
 <div class="faq">
-<details><summary>Is the first score really free?</summary><p>Yes. Paste your resume and get your score free. The Rs 29 full report unlocks the 4-part breakdown, skill gaps, written summary and detailed fix list.</p></details>
+<div class="sec"><h4>Low score? Add this to improve</h4><p>Add measurable results with numbers, job keywords you actually know, projects with links, skills section, clear headings, one page clean template. Use a simple ATS template: name, summary, skills, experience, projects, education. Avoid tables, photos and fancy graphics.</p></div><details><summary>Is everything really free?</summary><p>Yes. Paste your resume and get your score free. The free full report shows the 4-part breakdown, skill gaps, written summary and detailed fix list.</p></details>
 <details><summary>How is this different from ChatGPT?</summary><p>One click, no prompts. You get a fixed 100 point score, a job match breakdown, and the same result every time, built for repeat checks before every application.</p></details>
 <details><summary>What does the score measure?</summary><p>Skills out of 45, experience out of 25, structure out of 15, and job keyword match out of 15.</p></details>
 <details><summary>Is my resume stored?</summary><p>The demo score runs in your browser. The AWS version stores only the result summary so you can re-check after updates.</p></details>
@@ -207,7 +207,7 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <div class="ctas"><a class="btn acc" href="#tool">Check my resume free</a></div></div>
 
 <footer><div class="foot"><span><b style="color:var(--ink)">ResumeScore</b> Built serverless on AWS.</span>
-<span>Lambda - Textract - Bedrock - DynamoDB</span><span>Full report Rs 29</span></div></footer>
+<span>Lambda - Textract - Bedrock - DynamoDB</span><span>Full report free</span></div></footer>
 </div>
 
 <script>
@@ -304,7 +304,7 @@ function buildPaidReport(){
   const box = document.getElementById("paidreport");
   if (!lastAnalysis) { box.innerHTML = ""; return; }
   if (!reportUnlocked) {
-    box.innerHTML = '<div class="sec"><h4>Full report</h4><p>Missing keywords, weak bullets, exact rewrites, ATS checklist and your 7-day plan unlock after payment.</p></div>';
+    box.innerHTML = '<div class="sec"><h4>Full report</h4><p>Missing keywords, weak bullets, exact rewrites, ATS checklist and your 7-day plan are shown free below.</p></div>';
     return;
   }
   const a = lastAnalysis, text = a.text || "", lower = text.toLowerCase();
@@ -374,7 +374,8 @@ function showPayError(msg){
   const lock = document.getElementById("lockbox");
   if (lock) lock.scrollIntoView({behavior:"smooth", block:"center"});
 }
-async function startPayment(){
+async function startPayment(){ unlockReport(); return; // free
+
   if (!hasScore) {
     document.getElementById("tool").scrollIntoView({behavior:"smooth"});
     document.getElementById("verdict").textContent = "Get your free score first, then unlock the full report";
