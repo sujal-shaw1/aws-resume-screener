@@ -214,8 +214,8 @@ function animateScore(target){
   const t = setInterval(function(){ cur += step; if(cur >= target){ cur = target; clearInterval(t); } el.textContent = cur; }, 24);
   document.getElementById("ring").style.strokeDashoffset = 502 - (502 * target / 100);
 }
-const RAZORPAY_KEY_ID = "RAZORPAY_KEY_ID"; // Replace with your Razorpay test key id (rzp_test_...)
-const API_BASE = ""; // Set to your API Gateway base URL, for example https://xxxx.execute-api.us-east-1.amazonaws.com/Prod
+const RAZORPAY_KEY_ID = "rzp_test_NjYuDfyMLASsGl"; // Replace with your Razorpay test key id (rzp_test_...)
+const API_BASE = "https://3jc9glbwj4.execute-api.us-east-1.amazonaws.com/Prod"; // Set to your API Gateway base URL, for example https://xxxx.execute-api.us-east-1.amazonaws.com/Prod
 const REPORT_AMOUNT_PAISE = 2900; // Rs 29
 let hasScore = false;
 let reportUnlocked = sessionStorage.getItem("resumescore_paid") === "1";
