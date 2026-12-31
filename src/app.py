@@ -8,7 +8,10 @@ the local heuristic scorer only, so the stack works with zero model
 access and near-zero cost.
 """
 import base64
+import io
 import json
+import re
+import zipfile
 import os
 import uuid
 from datetime import datetime, timezone
@@ -43,9 +46,28 @@ def extract_text(event_body):
 
     if event_body.get("file_base64"):
         raw = base64.b64decode(event_body["file_base64"])
+        filename = (event_body.get("filename") or "").lower()
+        # DOCX is a zip of XML and Textract cannot read it, so extract
+        # the document text locally with the standard library only.
+        if filename.endswith(".docx") or raw[:2] == b"PK":
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                    xml = archive.read("word/document.xml").decode("utf-8", "ignore")
+                text = re.sub(r"</w:p>", "\n", xml)
+                text = re.sub(r"<[^>]+>", " ", text)
+                return re.sub(r"[ \t]+", " ", text).strip()
+            except Exception:
+                pass
+        # Legacy DOC is a binary format. Best effort printable text;
+        # PDF or DOCX gives a cleaner result.
+        if filename.endswith(".doc"):
+            text = raw.decode("utf-8", "ignore")
+            text = "".join(ch if ch.isprintable() or ch in "\n\t" else " " for ch in text)
+            return re.sub(r"\s+", " ", text).strip()
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError:
+            # PDF, PNG and JPG go to Textract.
             response = client("textract").detect_document_text(Document={"Bytes": raw})
             lines = [b["Text"] for b in response.get("Blocks", []) if b["BlockType"] == "LINE"]
             return "\n".join(lines)
@@ -104,8 +126,8 @@ def handler(event, context=None):
             "summary": summary,
             "engine": "bedrock+heuristic" if summary else "heuristic",
         }
-        return {"statusCode": 200, "headers": {"Content-Type": "application/json"},
+        return {"statusCode": 200, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
                 "body": json.dumps(payload)}
     except (ValueError, json.JSONDecodeError) as exc:
-        return {"statusCode": 400, "headers": {"Content-Type": "application/json"},
+        return {"statusCode": 400, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
                 "body": json.dumps({"error": str(exc)})}
