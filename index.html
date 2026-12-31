@@ -94,6 +94,20 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 .unlock:hover{transform:translateY(-1px)}
 .paynote{font-size:12.5px;color:#9a9aa3;font-weight:600}
 .tips{text-align:left;margin-top:16px;display:grid;gap:9px}.tip{background:#fff8f2;border:1px solid #ffe3cc;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.55;color:#7c3a06}
+.paid{text-align:left;margin-top:22px;display:grid;gap:18px}
+.paid h4{margin:0 0 10px;font-size:16px;letter-spacing:-.02em}
+.paid p,.paid li{color:var(--mut);font-size:14px;line-height:1.6}
+.paid ul,.paid ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.paid .sec{border-top:1px solid var(--line);padding-top:18px}
+.miss{display:inline-block;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:999px;padding:6px 11px;margin:4px 4px 0 0;font-size:13px;font-weight:700}
+.weak{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.55;color:#78350f}
+.fix{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.6;color:#14532d}
+.fix b,.weak b{display:block;margin-bottom:4px}
+.check{list-style:none;padding:0!important}
+.check li{display:flex;gap:9px;align-items:flex-start}
+.check .ok{color:var(--green);font-weight:900}.check .no{color:#dc2626;font-weight:900}
+.download{width:100%;border:0;border-radius:12px;padding:15px;background:var(--ink);color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+@media print{header,.hero,#how,#pricing,#faq,.final,footer,.tool .card:first-child,.lockbox{display:none!important}.tool{display:block}.result{position:static;box-shadow:none;border:0}.locked{filter:none!important}body{background:#fff}.download{display:none}}
 @media(max-width:860px){.links{display:none}.tool,.steps,.cards3,.mockgrid{grid-template-columns:1fr}.mockleft{border-right:0;border-bottom:1px solid var(--line)}.result{position:static}.hero{padding-top:54px}section{padding-top:62px}.card{padding:20px}}
 </style>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -147,10 +161,11 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <div id="fullreport">
 <div id="bars"></div><div class="chips" id="skills"><span class="empty">Detected skills will appear here.</span></div>
 <div class="tips" id="tips"></div>
+<div class="paid" id="paidreport"></div>
 </div>
 <div class="lockbox" id="lockbox" style="display:none">
 <b>Your full report is ready</b>
-<p>Unlock the 4-part breakdown, skill gaps and exact fixes for your target job.</p>
+<p>Unlock missing keywords, weak bullets, exact rewrites, ATS checklist and a 7-day action plan.</p>
 <button class="unlock" onclick="startPayment()">Unlock full report - Rs 29</button>
 <span class="paynote">Secure payment by Razorpay. UPI, cards and netbanking.</span>
 <div id="payerror" role="alert" style="display:none;color:#dc2626;font-size:13px;font-weight:700;margin-top:8px"></div>
@@ -174,7 +189,7 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 
 <section id="pricing"><p class="kicker">Pricing</p><h2>Cheaper than a chai.<br>Smarter than guessing.</h2>
 <div class="pricebox"><div class="amt">Rs 29<small> / report</small></div>
-<ul><li>Full 100 point score and breakdown</li><li>Skill gap list for your target job</li><li>Written AI summary and fixes</li><li>Re-check after you update</li></ul>
+<ul><li>Missing keywords for your target job</li><li>Weak bullets found, with example rewrites</li><li>ATS checklist and 7-day action plan</li><li>Downloadable report, re-check after you update</li></ul>
 <button class="btn acc" onclick="startPayment()" style="cursor:pointer;font:inherit">Pay Rs 29 and unlock my report</button>
 <p style="color:#a1a1aa;font-size:13px;margin:16px 0 0">Free score first. Pay only for the full report.</p></div>
 </section>
@@ -271,6 +286,73 @@ const API_BASE = "https://3jc9glbwj4.execute-api.us-east-1.amazonaws.com/Prod";
 const REPORT_AMOUNT_PAISE = 2900; // Rs 29
 let hasScore = false;
 let reportUnlocked = sessionStorage.getItem("resumescore_paid") === "1";
+let lastAnalysis = null;
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function weakBullets(text){
+  return text.split(/\n+/).map(function(l){ return l.replace(/^[\s\-*•·]+/, "").trim(); })
+    .filter(function(l){ return l.length >= 30 && l.length <= 220 && !/\d/.test(l) &&
+      !/^(summary|skills|experience|education|projects|contact)\b/i.test(l) && l.indexOf("@") === -1; })
+    .slice(0, 5);
+}
+function rewrite(bullet){
+  let b = bullet.replace(/\.$/, "");
+  b = b.replace(/^(responsible for|worked on|helped with|involved in|assisted with)\s+/i, "");
+  b = b.charAt(0).toLowerCase() + b.slice(1);
+  return "Delivered " + b + ", improving [result, for example speed or sales] by [X]% for [Y] users. Replace the brackets with your real numbers.";
+}
+function buildPaidReport(){
+  const box = document.getElementById("paidreport");
+  if (!lastAnalysis) { box.innerHTML = ""; return; }
+  if (!reportUnlocked) {
+    box.innerHTML = '<div class="sec"><h4>Full report</h4><p>Missing keywords, weak bullets, exact rewrites, ATS checklist and your 7-day plan unlock after payment.</p></div>';
+    return;
+  }
+  const a = lastAnalysis, text = a.text || "", lower = text.toLowerCase();
+  const weak = weakBullets(text);
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const checks = [
+    ["Email address present", text.indexOf("@") !== -1],
+    ["Phone number present", /(\+?\d[\d\s-]{8,}\d)/.test(text)],
+    ["Skills section present", lower.indexOf("skills") !== -1],
+    ["Experience section present", lower.indexOf("experience") !== -1],
+    ["Education section present", lower.indexOf("education") !== -1],
+    ["Projects section present", lower.indexOf("projects") !== -1],
+    ["Numbers in bullets (impact proof)", /\d+\s*(%|users|customers|requests|hours|days|rs|\$)/i.test(text)],
+    ["Good length, 150 to 900 words", words >= 150 && words <= 900],
+    ["Job keywords matched", a.wanted.length > 0 && a.missing.length === 0]
+  ];
+  const fixes = [];
+  if (a.missing.length) fixes.push("Add these keywords only where true, in Skills and in one bullet each: " + a.missing.join(", ") + ".");
+  if (!a.wanted.length) fixes.push("Paste keywords from the job post and re-check. A resume matched to the exact job scores higher.");
+  if (text && text.indexOf("@") === -1) fixes.push("Add your email at the top. Recruiters cannot reply without it.");
+  if (words && words < 150) fixes.push("Your resume is short at " + words + " words. Add 3 project bullets with tools used and results.");
+  if (words > 900) fixes.push("Your resume is long at " + words + " words. Cut old or repeated lines, keep the strongest proof.");
+  if (!fixes.length) fixes.push("Tailor your top 3 bullets to this exact job, using its own words where true.");
+  const plan = [
+    "Day 1: Add the missing keywords above, only where true.",
+    "Day 2: Rewrite the weak bullets with real numbers, using the examples below.",
+    "Day 3: Write a 2 line summary naming your role, years and strongest skills.",
+    "Day 4: Add or sharpen 2 projects: problem, tools, result with numbers.",
+    "Day 5: Fix every failed ATS check above. Save as PDF with a simple layout.",
+    "Day 6: Tailor the top half to one target job post, word for word where true.",
+    "Day 7: Re-check your score here, then apply to 10 matched jobs the same day."
+  ];
+  box.innerHTML =
+    '<div class="sec"><h4>Missing keywords</h4>' +
+    (a.missing.length ? a.missing.map(function(k){ return '<span class="miss">' + esc(k) + "</span>"; }).join("")
+      : "<p>" + (a.wanted.length ? "None. Every job keyword you gave is already in your resume." : "No job keywords given. Add keywords from the job post for a sharper gap list.") + "</p>") + "</div>" +
+    '<div class="sec"><h4>Weak bullets (no numbers)</h4>' +
+    (weak.length ? weak.map(function(b){ return '<div class="weak" style="margin-bottom:9px"><b>Weak</b>' + esc(b) + "</div>"; }).join("")
+      : "<p>" + (text ? "No weak bullets found. Your lines already carry numbers or are short and clear." : "Paste your resume text as well to get line by line weak bullet detection.") + "</p>") + "</div>" +
+    '<div class="sec"><h4>Exact fixes with example rewrites</h4><ul>' +
+    fixes.map(function(f){ return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" +
+    weak.map(function(b){ return '<div class="fix" style="margin-top:9px"><b>Rewrite example</b>' + esc(rewrite(b)) + "</div>"; }).join("") + "</div>" +
+    '<div class="sec"><h4>ATS checklist</h4><ul class="check">' +
+    checks.map(function(c){ return "<li><span class=\"" + (c[1] ? "ok" : "no") + '">' + (c[1] ? "✓" : "✗") + "</span><span>" + esc(c[0]) + "</span></li>"; }).join("") + "</ul></div>" +
+    '<div class="sec"><h4>Your 7-day action plan</h4><ol>' +
+    plan.map(function(p){ return "<li>" + esc(p.replace(/^Day \d+: /, "")) + "</li>"; }).join("") + "</ol></div>" +
+    '<button class="download" onclick="window.print()">Download report (PDF)</button>';
+}
 
 function applyLock(){
   const report = document.getElementById("fullreport");
@@ -282,6 +364,7 @@ function applyLock(){
 function unlockReport(){
   reportUnlocked = true;
   sessionStorage.setItem("resumescore_paid", "1");
+  buildPaidReport();
   applyLock();
   document.getElementById("result").scrollIntoView({behavior:"smooth"});
 }
@@ -359,6 +442,8 @@ function renderApiResult(data, wanted){
   if (missing.length) tips.push("Add these job keywords where true: " + missing.join(", ") + ".");
   if (!tips.length) tips.push("Strong base. Tailor the top 3 bullets to this exact job before applying.");
   document.getElementById("tips").innerHTML = tips.map(function(t){ return '<div class="tip">' + t + "</div>"; }).join("");
+  lastAnalysis = {text: document.getElementById("resume").value, found: found, missing: missing, wanted: wanted || [], score: score};
+  buildPaidReport();
   hasScore = true;
   applyLock();
   if (window.innerWidth < 861) document.getElementById("result").scrollIntoView({behavior:"smooth"});
@@ -399,6 +484,8 @@ function screen() {
   if (structPts < 12) tips.push("Add clear sections: Summary, Skills, Experience, Projects, Education.");
   if (!tips.length) tips.push("Strong base. Tailor the top 3 bullets to this exact job before applying.");
   document.getElementById("tips").innerHTML = tips.map(t => '<div class="tip">' + t + "</div>").join("");
+  lastAnalysis = {text: text, found: found, missing: missing, wanted: wanted, score: score};
+  buildPaidReport();
   hasScore = text.trim().length > 0;
   applyLock();
   if (window.innerWidth < 861) document.getElementById("result").scrollIntoView({behavior:"smooth"});
