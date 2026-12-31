@@ -86,8 +86,17 @@ summary{font-weight:800;cursor:pointer;letter-spacing:-.01em}details p{color:var
 .final h2{color:#fff}.final p{color:#b9b9c2}
 footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 .foot{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:26px}
+.lockwrap{position:relative}
+.locked{filter:blur(7px);pointer-events:none;user-select:none}
+.lockbox{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.82));border-radius:14px}
+.lockbox b{font-size:18px;letter-spacing:-.02em}.lockbox p{margin:0;color:var(--mut);font-size:14px;line-height:1.55;max-width:300px}
+.unlock{border:0;border-radius:12px;padding:14px 22px;background:linear-gradient(135deg,var(--acc),#ff7a00);color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 14px 30px rgba(255,92,0,.32)}
+.unlock:hover{transform:translateY(-1px)}
+.paynote{font-size:12.5px;color:#9a9aa3;font-weight:600}
+.tips{text-align:left;margin-top:16px;display:grid;gap:9px}.tip{background:#fff8f2;border:1px solid #ffe3cc;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.55;color:#7c3a06}
 @media(max-width:860px){.links{display:none}.tool,.steps,.cards3,.mockgrid{grid-template-columns:1fr}.mockleft{border-right:0;border-bottom:1px solid var(--line)}.result{position:static}.hero{padding-top:54px}section{padding-top:62px}.card{padding:20px}}
 </style>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
 <header><div class="wrap"><nav>
@@ -133,7 +142,18 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <circle class="track" cx="95" cy="95" r="80"></circle><circle class="ring" id="ring" cx="95" cy="95" r="80"></circle></svg>
 <div class="score"><b id="score">0</b><span>out of 100</span></div></div>
 <div class="verdict" id="verdict">Paste your resume to begin</div>
+<div class="lockwrap">
+<div id="fullreport">
 <div id="bars"></div><div class="chips" id="skills"><span class="empty">Detected skills will appear here.</span></div>
+<div class="tips" id="tips"></div>
+</div>
+<div class="lockbox" id="lockbox" style="display:none">
+<b>Your full report is ready</b>
+<p>Unlock the 4-part breakdown, skill gaps and exact fixes for your target job.</p>
+<button class="unlock" onclick="startPayment()">Unlock full report - Rs 29</button>
+<span class="paynote">Secure payment by Razorpay. UPI, cards and netbanking.</span>
+</div>
+</div>
 </div></div>
 </section>
 
@@ -153,13 +173,13 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 <section id="pricing"><p class="kicker">Pricing</p><h2>Cheaper than a chai.<br>Smarter than guessing.</h2>
 <div class="pricebox"><div class="amt">Rs 29<small> / report</small></div>
 <ul><li>Full 100 point score and breakdown</li><li>Skill gap list for your target job</li><li>Written AI summary and fixes</li><li>Re-check after you update</li></ul>
-<a class="btn acc" href="#tool">Start with a free score</a>
+<button class="btn acc" onclick="startPayment()" style="cursor:pointer;font:inherit">Pay Rs 29 and unlock my report</button>
 <p style="color:#a1a1aa;font-size:13px;margin:16px 0 0">Free score first. Pay only for the full report.</p></div>
 </section>
 
 <section id="faq"><p class="kicker">FAQ</p><h2>Questions, answered.</h2>
 <div class="faq">
-<details><summary>Is the first score really free?</summary><p>Yes. Paste your resume and get your score and breakdown free. The Rs 29 full report adds the written summary and detailed fix list.</p></details>
+<details><summary>Is the first score really free?</summary><p>Yes. Paste your resume and get your score free. The Rs 29 full report unlocks the 4-part breakdown, skill gaps, written summary and detailed fix list.</p></details>
 <details><summary>How is this different from ChatGPT?</summary><p>One click, no prompts. You get a fixed 100 point score, a job match breakdown, and the same result every time, built for repeat checks before every application.</p></details>
 <details><summary>What does the score measure?</summary><p>Skills out of 45, experience out of 25, structure out of 15, and job keyword match out of 15.</p></details>
 <details><summary>Is my resume stored?</summary><p>The demo score runs in your browser. The AWS version stores only the result summary so you can re-check after updates.</p></details>
@@ -194,6 +214,63 @@ function animateScore(target){
   const t = setInterval(function(){ cur += step; if(cur >= target){ cur = target; clearInterval(t); } el.textContent = cur; }, 24);
   document.getElementById("ring").style.strokeDashoffset = 502 - (502 * target / 100);
 }
+const RAZORPAY_KEY_ID = "RAZORPAY_KEY_ID"; // Replace with your Razorpay test key id (rzp_test_...)
+const API_BASE = ""; // Set to your API Gateway base URL, for example https://xxxx.execute-api.us-east-1.amazonaws.com/Prod
+const REPORT_AMOUNT_PAISE = 2900; // Rs 29
+let hasScore = false;
+let reportUnlocked = sessionStorage.getItem("resumescore_paid") === "1";
+
+function applyLock(){
+  const report = document.getElementById("fullreport");
+  const lock = document.getElementById("lockbox");
+  if (!hasScore) { report.classList.remove("locked"); lock.style.display = "none"; return; }
+  if (reportUnlocked) { report.classList.remove("locked"); lock.style.display = "none"; }
+  else { report.classList.add("locked"); lock.style.display = "flex"; }
+}
+function unlockReport(){
+  reportUnlocked = true;
+  sessionStorage.setItem("resumescore_paid", "1");
+  applyLock();
+  document.getElementById("result").scrollIntoView({behavior:"smooth"});
+}
+async function startPayment(){
+  if (!hasScore) {
+    document.getElementById("tool").scrollIntoView({behavior:"smooth"});
+    document.getElementById("verdict").textContent = "Get your free score first, then unlock the full report";
+    return;
+  }
+  if (reportUnlocked) { unlockReport(); return; }
+  let order = null;
+  if (API_BASE) {
+    try {
+      const res = await fetch(API_BASE + "/pay/order", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+      order = await res.json();
+      if (!res.ok) throw new Error(order.error || "Could not create order");
+    } catch (err) { alert(err.message); return; }
+  }
+  const options = {
+    key: (order && order.key_id) || RAZORPAY_KEY_ID,
+    amount: (order && order.amount) || REPORT_AMOUNT_PAISE,
+    currency: (order && order.currency) || "INR",
+    name: "ResumeScore",
+    description: "Full resume report",
+    theme: {color: "#ff5c00"},
+    handler: async function(response){
+      if (API_BASE && response.razorpay_order_id) {
+        try {
+          const res = await fetch(API_BASE + "/pay/verify", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(response)});
+          const data = await res.json();
+          if (!res.ok || !data.verified) { alert("Payment verification failed. Please contact support."); return; }
+        } catch (err) { alert("Payment verification failed. Please contact support."); return; }
+      }
+      unlockReport();
+    },
+    modal: {ondismiss: function(){}}
+  };
+  if (order && order.order_id) options.order_id = order.order_id;
+  if (typeof Razorpay === "undefined") { alert("Payment could not load. Check your connection and try again."); return; }
+  new Razorpay(options).open();
+}
 function screen() {
   const text = document.getElementById("resume").value;
   const lower = text.toLowerCase();
@@ -223,6 +300,15 @@ function screen() {
   document.getElementById("skills").innerHTML = found.length
     ? found.map(s => '<span class="tag">' + s + "</span>").join("")
     : '<span class="empty">No tracked skills detected yet. Add a skills section.</span>';
+  const missing = wanted.filter(k => !found.includes(k));
+  const tips = [];
+  if (missing.length) tips.push("Add these job keywords where true: " + missing.join(", ") + ".");
+  if (expPts < 15) tips.push("Show proof with numbers: users, revenue, speed or cost saved.");
+  if (structPts < 12) tips.push("Add clear sections: Summary, Skills, Experience, Projects, Education.");
+  if (!tips.length) tips.push("Strong base. Tailor the top 3 bullets to this exact job before applying.");
+  document.getElementById("tips").innerHTML = tips.map(t => '<div class="tip">' + t + "</div>").join("");
+  hasScore = text.trim().length > 0;
+  applyLock();
   if (window.innerWidth < 861) document.getElementById("result").scrollIntoView({behavior:"smooth"});
 }
 </script>

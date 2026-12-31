@@ -101,3 +101,56 @@ current rates before production use.
   it publicly.
 - The heuristic scorer is a starting point. Tune `SKILL_KEYWORDS` in
   `src/scoring.py` for your roles.
+
+## Payments (Razorpay, Rs 29 full report)
+
+The free preview shows the score and verdict. The full report
+(4-part breakdown, skill gaps, tips) stays blurred until payment.
+
+Flow:
+
+1. User clicks "Unlock full report - Rs 29".
+2. Frontend calls `POST /pay/order`. The payment Lambda
+   (`src/payment.py`) creates a Razorpay order for 2900 paise.
+3. Razorpay Checkout (`checkout.js`) opens for UPI, card or
+   netbanking.
+4. On success the frontend posts the Razorpay fields to
+   `POST /pay/verify`. The Lambda checks the HMAC SHA256 signature
+   with the key secret. Only then does the report unlock.
+
+### Setup (test mode first)
+
+1. Create a Razorpay account and stay in Test Mode. Copy the test
+   Key Id (`rzp_test_...`) and Key Secret from Settings, API Keys.
+2. In `index.html`, replace the `RAZORPAY_KEY_ID` placeholder with
+   the test Key Id, and set `API_BASE` to your API Gateway base URL
+   (for example `https://xxxx.execute-api.us-east-1.amazonaws.com/Prod`).
+3. Deploy with the keys as parameters. The secret is `NoEcho` and
+   must never be committed to git:
+
+   ```bash
+   sam build
+   sam deploy --parameter-overrides \
+     RazorpayKeyId=rzp_test_xxxxxxxx \
+     RazorpayKeySecret=your_test_secret
+   ```
+
+   The keys reach the Lambda as the `RAZORPAY_KEY_ID` and
+   `RAZORPAY_KEY_SECRET` environment variables. For production,
+   prefer AWS Secrets Manager or SSM Parameter Store over plain
+   environment variables.
+4. Test with Razorpay test UPI or the test card `4111 1111 1111 1111`
+   with any future expiry and CVV. A successful payment unlocks the
+   report; a failed or dismissed checkout keeps it locked.
+
+### Going live checklist
+
+- Complete Razorpay KYC and switch the dashboard to Live Mode.
+- Generate live keys, update `index.html` Key Id and redeploy the
+  Lambda parameters with the live secret. Test keys will not charge
+  real money, and live keys must never be used in test builds.
+- Add a Razorpay webhook for `payment.captured` and
+  `payment.failed` as the source of truth, in case a user closes
+  the tab after paying but before verification returns.
+- Serve the site over HTTPS, publish refund and contact pages, and
+  restrict the API CORS origin from `*` to your domain.

@@ -7,8 +7,22 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional Bedrock model ID for written summaries. Leave empty to run heuristic only.
+  RazorpayKeyId:
+    Type: String
+    Default: ''
+    Description: Razorpay key ID. Use a test key (rzp_test_...) first.
+  RazorpayKeySecret:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Razorpay key secret. Pass at deploy time, never commit it.
 
 Globals:
+  Api:
+    Cors:
+      AllowOrigin: "'*'"
+      AllowHeaders: "'Content-Type'"
+      AllowMethods: "'POST, OPTIONS'"
   Function:
     Timeout: 60
     MemorySize: 512
@@ -70,10 +84,37 @@ Resources:
             Path: /screen
             Method: POST
 
+  PaymentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: payment.handler
+      Environment:
+        Variables:
+          RAZORPAY_KEY_ID: !Ref RazorpayKeyId
+          RAZORPAY_KEY_SECRET: !Ref RazorpayKeySecret
+      Events:
+        CreateOrderApi:
+          Type: Api
+          Properties:
+            Path: /pay/order
+            Method: POST
+        VerifyPaymentApi:
+          Type: Api
+          Properties:
+            Path: /pay/verify
+            Method: POST
+
 Outputs:
   ApiUrl:
     Description: POST resume JSON to this URL
     Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/screen'
+  PaymentOrderUrl:
+    Description: POST here to create a Razorpay order (Rs 29)
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/pay/order'
+  PaymentVerifyUrl:
+    Description: POST Razorpay checkout fields here to verify payment
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/pay/verify'
   ResumeBucketName:
     Value: !Ref ResumeBucket
   ResultsTableName:
