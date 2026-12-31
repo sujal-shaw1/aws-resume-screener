@@ -56,7 +56,7 @@ label{font-size:13px;font-weight:800;display:block;margin:16px 0 8px}
 textarea,input{width:100%;border:1px solid var(--line);background:#fcfcfd;color:var(--ink);border-radius:13px;padding:14px;font:inherit;outline:none;transition:.18s}
 textarea{height:220px;resize:vertical;line-height:1.55}textarea:focus,input:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,92,0,.13);background:#fff}
 .upload{border:1.5px dashed #ffc9a8;border-radius:13px;padding:18px;text-align:center;color:var(--mut);cursor:pointer;background:#fff8f2;font-weight:700}
-.upload:hover{background:#fff1e4}.upload input{display:none}
+.upload:hover{background:#fff1e4}.upload input{display:none}.upload.drag{background:#ffe8d6;border-color:var(--acc);transform:scale(1.01)}.fileinfo{margin-top:10px;font-size:13.5px;font-weight:700;color:var(--mut);text-align:center}.filestatus{margin-top:8px;font-size:13.5px;font-weight:700;text-align:center;color:var(--blue)}.filestatus.err{color:#dc2626}
 .go{width:100%;margin-top:18px;border:0;border-radius:13px;padding:17px;background:linear-gradient(135deg,var(--acc),#ff7a00);color:#fff;font:inherit;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 16px 34px rgba(255,92,0,.3);transition:.18s}
 .go:hover{transform:translateY(-2px)}
 .result{text-align:center;position:sticky;top:84px}
@@ -129,10 +129,11 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 
 <section id="tool">
 <p class="kicker">Try it now</p><h2>Your score, in seconds.</h2>
-<p class="lead">Paste your resume or upload a text file. Add job keywords for a sharper match score.</p>
+<p class="lead">Paste your resume or upload PDF, PNG, JPG, DOC, DOCX or TXT. Add job keywords for a sharper match score.</p>
 <div class="tool">
 <div class="card"><h3>Your resume</h3><p class="hint">Demo scoring runs in your browser. The AWS API adds document reading and a written AI summary.</p>
-<label class="upload">Tap to upload resume (.txt)<input type="file" id="file" accept=".txt,text/plain"></label>
+<label class="upload" id="dropzone">Drag and drop your resume here, or tap to browse<br><span style="font-size:13px">PDF, PNG, JPG, DOC, DOCX, TXT. Max 5 MB.</span><input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.txt,application/pdf,image/png,image/jpeg,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"></label>
+<div class="fileinfo" id="fileinfo"></div><div class="filestatus" id="filestatus"></div>
 <label for="resume">Resume text</label><textarea id="resume" placeholder="Paste your resume here..."></textarea>
 <label for="keywords">Job keywords (optional)</label><input id="keywords" placeholder="python, aws, lambda">
 <button class="go" onclick="screen()">Get my score</button></div>
@@ -197,12 +198,62 @@ footer{padding:44px 0 54px;color:#9a9aa3;font-size:14px}
 const SKILLS = {python:8, aws:10, lambda:8, dynamodb:6, s3:5, "api gateway":6, bedrock:8,
   docker:5, kubernetes:6, sql:5, javascript:5, react:5, java:5, go:5, terraform:6,
   "ci/cd":5, git:3, linux:4, rest:4, "machine learning":7, data:3, testing:4, agile:3};
-document.getElementById("file").addEventListener("change", function(e){
-  const f = e.target.files[0]; if(!f) return;
-  const r = new FileReader();
-  r.onload = function(){ document.getElementById("resume").value = r.result; screen(); };
-  r.readAsText(f);
+const ALLOWED_EXT = ["pdf","png","jpg","jpeg","doc","docx","txt"];
+function setStatus(msg, isErr){
+  const el = document.getElementById("filestatus");
+  el.textContent = msg || "";
+  el.className = "filestatus" + (isErr ? " err" : "");
+}
+function fmtSize(bytes){
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+async function handleFile(f){
+  if (!f) return;
+  const ext = (f.name.split(".").pop() || "").toLowerCase();
+  document.getElementById("fileinfo").textContent = f.name + " - " + fmtSize(f.size);
+  if (!ALLOWED_EXT.includes(ext)) { setStatus("Please upload PDF, PNG, JPG, DOC, DOCX or TXT.", true); return; }
+  if (f.size > 5 * 1024 * 1024) { setStatus("File is over 5 MB. Please upload a smaller file.", true); return; }
+  if (ext === "txt") {
+    const text = await f.text();
+    document.getElementById("resume").value = text;
+    setStatus("Text file loaded. Scoring now.");
+    screen();
+    return;
+  }
+  if (!API_BASE) { setStatus("Document reading is not connected yet. Please paste your resume text instead.", true); return; }
+  setStatus("Reading your document on AWS. This can take a few seconds.");
+  try {
+    const buf = await f.arrayBuffer();
+    let binary = "";
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    const wanted = document.getElementById("keywords").value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+    const res = await fetch(API_BASE + "/screen", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({file_base64: btoa(binary), filename: f.name, content_type: f.type, job_keywords: wanted})
+    });
+    const data = await res.json().catch(function(){ return {}; });
+    if (!res.ok) throw new Error(data.error || "Document reading failed");
+    renderApiResult(data, wanted);
+    setStatus("Document scored successfully.");
+  } catch (err) {
+    setStatus("Could not read this file. Please try PDF or paste your resume text instead.", true);
+  }
+}
+document.getElementById("file").addEventListener("change", function(e){ handleFile(e.target.files[0]); });
+const dropzone = document.getElementById("dropzone");
+["dragenter","dragover"].forEach(function(ev){
+  dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.add("drag"); });
 });
+["dragleave","drop"].forEach(function(ev){
+  dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.remove("drag"); });
+});
+dropzone.addEventListener("drop", function(e){ handleFile(e.dataTransfer.files[0]); });
 function bar(label, pts, max){
   const pct = Math.round(pts / max * 100);
   return '<div class="row"><div class="rowhead"><span>' + label + '</span><span>' + pts + ' / ' + max + '</span></div>' +
@@ -214,8 +265,8 @@ function animateScore(target){
   const t = setInterval(function(){ cur += step; if(cur >= target){ cur = target; clearInterval(t); } el.textContent = cur; }, 24);
   document.getElementById("ring").style.strokeDashoffset = 502 - (502 * target / 100);
 }
-const RAZORPAY_KEY_ID = "rzp_test_NjYuDfyMLASsGl"; // Replace with your Razorpay test key id (rzp_test_...)
-const API_BASE = "https://3jc9glbwj4.execute-api.us-east-1.amazonaws.com/Prod"; // Set to your API Gateway base URL, for example https://xxxx.execute-api.us-east-1.amazonaws.com/Prod
+const RAZORPAY_KEY_ID = "rzp_test_NjYuDfyMLASsGl"; // Razorpay test key id
+const API_BASE = "https://3jc9glbwj4.execute-api.us-east-1.amazonaws.com/Prod";
 const REPORT_AMOUNT_PAISE = 2900; // Rs 29
 let hasScore = false;
 let reportUnlocked = sessionStorage.getItem("resumescore_paid") === "1";
@@ -270,6 +321,31 @@ async function startPayment(){
   if (order && order.order_id) options.order_id = order.order_id;
   if (typeof Razorpay === "undefined") { alert("Payment could not load. Check your connection and try again."); return; }
   new Razorpay(options).open();
+}
+function renderApiResult(data, wanted){
+  const b = data.breakdown || {};
+  const score = Math.max(0, Math.min(Number(data.score) || 0, 100));
+  animateScore(score);
+  document.getElementById("verdict").textContent = String(data.verdict || "Scored").replace(/_/g, " ").replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+  document.getElementById("bars").innerHTML =
+    bar("Skills", b.skills || 0, 45) + bar("Experience", b.experience || 0, 25) +
+    bar("Structure", b.structure || 0, 15) + bar("Job match", b.job_match || 0, 15);
+  requestAnimationFrame(function(){
+    document.querySelectorAll(".bar div").forEach(function(d){ d.style.width = d.dataset.w + "%"; });
+  });
+  const found = data.skills || [];
+  document.getElementById("skills").innerHTML = found.length
+    ? found.map(function(s){ return '<span class="tag">' + s + "</span>"; }).join("")
+    : '<span class="empty">No tracked skills detected yet. Add a skills section.</span>';
+  const missing = (wanted || []).filter(function(k){ return !found.includes(k); });
+  const tips = [];
+  if (data.summary) tips.push(data.summary);
+  if (missing.length) tips.push("Add these job keywords where true: " + missing.join(", ") + ".");
+  if (!tips.length) tips.push("Strong base. Tailor the top 3 bullets to this exact job before applying.");
+  document.getElementById("tips").innerHTML = tips.map(function(t){ return '<div class="tip">' + t + "</div>"; }).join("");
+  hasScore = true;
+  applyLock();
+  if (window.innerWidth < 861) document.getElementById("result").scrollIntoView({behavior:"smooth"});
 }
 function screen() {
   const text = document.getElementById("resume").value;
